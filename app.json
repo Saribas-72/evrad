@@ -1,25 +1,84 @@
 {
   "expo": {
-    "name": "tik_list_app",
-    "slug": "tik_list_app",
+    "name": "Evrad",
+    "slug": "tik",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tik.app"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#09090b",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.tik.app",
+      "permissions": [
+        "SCHEDULE_EXACT_ALARM"
+      ],
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "server",
+      "name": "Evrad",
+      "backgroundColor": "#09090b",
+      "themeColor": "#09090b"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-sqlite",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#09090b",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      "expo-web-browser",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "color": "#f59e0b",
+          "defaultChannel": "reminders"
+        }
+      ],
+      "expo-asset"
+    ],
+    "scheme": "tik",
+    "backgroundColor": "#09090b",
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "headers": {
+          "Cross-Origin-Embedder-Policy": "credentialless",
+          "Cross-Origin-Opener-Policy": "same-origin"
+        },
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "cc8eb5a4-f5c6-4a53-80cb-9049157efb3a"
+      }
+    },
+    "owner": "saribas-72",
+    "updates": {
+      "url": "https://u.expo.dev/cc8eb5a4-f5c6-4a53-80cb-9049157efb3a"
     }
   }
 }

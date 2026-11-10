@@ -1,0 +1,127 @@
+import { ScrollView, View } from 'react-native';
+import { router } from 'expo-router';
+import { Settings2 } from 'lucide-react-native';
+import { Column, ScreenHeader, QuickAdd, TaskList, useTagMap } from '@/components/chrome';
+import { Empty, IconButton, SectionHeader, Txt } from '@/components/ui';
+import { completedOn, completionsByDay, openOn, type Task } from '@/db/repo';
+import { formatLong, fromKey } from '@/lib/dates';
+import { formatHijri } from '@/lib/hijri';
+import { useLive, useToday } from '@/lib/hooks';
+import { useLayout } from '@/lib/layout';
+import { computeStreak } from '@/lib/stats';
+import { useSettings } from '@/theme/settings';
+import { space } from '@/theme/tokens';
+
+const none: Task[] = [];
+
+export default function TodayScreen() {
+  const { c, showHijri } = useSettings();
+  const { isWide } = useLayout();
+  const today = useToday();
+  const tagMap = useTagMap();
+  const due = useLive(() => openOn(today), [today], none);
+  const done = useLive(() => completedOn(today), [today], none);
+  const byDay = useLive(completionsByDay, [], {} as Record<string, number>);
+  const streak = computeStreak(byDay, today);
+
+  const openCount = due.length;
+  const total = openCount + done.length;
+
+  return (
+    <Column>
+      <ScreenHeader
+        title="Bugün"
+        subtitle={
+          <Txt variant="caption" tone="muted">
+            {formatLong(today)}
+            {showHijri ? <Txt variant="caption" tone="faint">{`  ·  ${formatHijri(fromKey(today))}`}</Txt> : null}
+          </Txt>
+        }
+        right={
+          isWide ? undefined : (
+            <IconButton label="Ayarlar" onPress={() => router.push('/settings')}>
+              <Settings2 size={20} color={c.textMuted} strokeWidth={1.75} />
+            </IconButton>
+          )
+        }
+      />
+
+      <ScrollView contentContainerStyle={{ paddingBottom: space[8] }} keyboardShouldPersistTaps="handled">
+        {/* Günlük özet: tek satır, sayılar mono */}
+        <View
+          style={{
+            flexDirection: 'row',
+            marginHorizontal: space[5],
+            marginTop: space[4],
+            borderWidth: 1,
+            borderColor: c.border,
+            borderRadius: 12,
+            backgroundColor: c.surface,
+          }}
+        >
+          <Stat label="Tamamlanan" value={total ? `${done.length}/${total}` : '0'} />
+          <View style={{ width: 1, backgroundColor: c.border }} />
+          <Stat
+            label="Gün serisi"
+            value={String(streak.current)}
+            accent={streak.doneToday && streak.current > 0}
+            hint={streak.doneToday ? undefined : streak.current > 0 ? 'bugün devam ettir' : 'bugün başlat'}
+          />
+        </View>
+
+        <SectionHeader title="Bugün" count={due.length} />
+        {due.length ? (
+          <TaskList tasks={due} tagMap={tagMap} today={today} showDate={false} />
+        ) : (
+          <Empty
+            title={done.length ? 'Bugünlük iş bitti.' : 'Bugüne ait görev yok.'}
+            hint={done.length ? undefined : 'Aşağıdan hızlıca ekleyebilirsin.'}
+          />
+        )}
+
+        {done.length > 0 && (
+          <>
+            <SectionHeader title="Tamamlanan" count={done.length} />
+            <TaskList tasks={done} tagMap={tagMap} today={today} showDate={false} />
+          </>
+        )}
+      </ScrollView>
+
+      <QuickAdd dueDate={today} placeholder="Bugüne görev ekle" />
+    </Column>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  hint,
+  accent,
+  danger,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  accent?: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <View style={{ flex: 1, paddingVertical: space[4], paddingHorizontal: space[4], gap: 2 }}>
+      <Txt variant="caption" tone="faint">
+        {label}
+      </Txt>
+      <Txt
+        variant="mono"
+        tone={accent ? 'accent' : danger ? 'danger' : 'default'}
+        style={{ fontSize: 18, letterSpacing: -0.5 }}
+      >
+        {value}
+      </Txt>
+      {hint ? (
+        <Txt variant="caption" tone="faint" style={{ fontSize: 11 }}>
+          {hint}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
