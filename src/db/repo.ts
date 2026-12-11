@@ -205,7 +205,8 @@ export async function skipOccurrence(task: Task) {
       subtasks: task.subtasks.map((s) => ({ ...s, done: false })),
     });
   }
-  await deleteTask(task.id);
+  // SKIPPED işareti: materializeSeries bu günü yalnızca bu işaretle "atlanmış" sayar
+  await updateTask(task.id, { deleted: 1, next_id: SKIPPED });
 }
 
 /** Tekrarlı görevde "tümünü sil": bu günden sonraki açık tekrarlar silinir, geçmiş kayıtlar kalır, seri biter. */
@@ -256,6 +257,8 @@ async function reopen(task: Task, subtasks: Subtask[]) {
 
 /** Seriyi bitirmek için son kayda yazılan işaret (next_id artık başka bir şey için kullanılmıyor) */
 export const SERIES_END = 'end';
+/** Kullanıcının "yalnızca bu" ile atladığı günün silinmiş kaydına yazılan işaret */
+export const SKIPPED = 'skip';
 
 /**
  * Her tekrarlı seride bugünden sonraki ilk tekrara kadar eksik günleri oluşturur.
@@ -301,13 +304,9 @@ async function runMaterialize() {
     const last = live[live.length - 1];
     if (!last?.recurrence || all.some((t) => t.next_id === SERIES_END)) continue;
 
-    // Silinmiş (atlanmış) günler de dolu sayılır. İstisna: o günde canlı kayıt yok ve birden çok
-    // silinmiş kopya var -> eski kopya-temizleme hatasının izi, kullanıcı atlaması değil; yeniden oluştur.
-    const deadByDay = new Map<string, number>();
-    all.filter((t) => t.deleted).forEach((t) => deadByDay.set(t.due_date!, (deadByDay.get(t.due_date!) ?? 0) + 1));
-    const taken = new Set(
-      all.filter((t) => !t.deleted || byDay.has(t.due_date!) || (deadByDay.get(t.due_date!) ?? 0) < 2).map((t) => t.due_date),
-    );
+    // Dolu günler: canlı kaydı olanlar ve kullanıcının bilerek atladıkları.
+    // Başka bir sebeple silinmiş günler (ör. cihazlar arası kopya temizliği) boşluk sayılır ve yeniden oluşturulur.
+    const taken = new Set(all.filter((t) => !t.deleted || t.next_id === SKIPPED).map((t) => t.due_date));
     // Bugünden önceki son canlı kayıttan yürünür: bugün gibi aradaki boşluklar da doldurulur,
     // ama kural sonradan değiştiyse geçmiş günler yeni kurala göre doldurulmaz.
     const past = live.filter((t) => t.due_date! < today);
