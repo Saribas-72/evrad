@@ -46,3 +46,4 @@ supabase/schema.sql sunucu tabloları + RLS
 - Arayüz metni Geist. Sayı, tarih, saat ve sayaçlar Geist Mono.
 - Hiyerarşi boyutla değil, ağırlık ve opaklıkla kurulur. Seçenek dizileri açıkta durmaz, alttan açılan menüye girer.
 # evrad
+# evrad
