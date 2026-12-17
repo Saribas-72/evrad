@@ -4,9 +4,9 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react-native';
 import { Button, Card, Divider, IconButton, OptionSheet, Row, SectionHeader, Txt } from '@/components/ui';
-import { signInWithGoogle, signOut, supabase } from '@/lib/supabase';
+import { signInWithGoogle, supabase } from '@/lib/supabase';
 import { confirm, notify } from '@/lib/dialog';
-import { syncNow, useSyncState } from '@/lib/sync';
+import { signOutAndClear, syncNow, useSyncState } from '@/lib/sync';
 import { Column } from '@/components/chrome';
 import { TimePicker } from '@/components/TimePicker';
 import { useSettings, type ThemeMode } from '@/theme/settings';
@@ -38,11 +38,26 @@ export default function SettingsScreen() {
   const logout = async () => {
     const ok = await confirm(
       'Çıkış yapılsın mı?',
-      'Görevlerin bu cihazda kalır ama tekrar giriş yapana kadar eşitleme durur.',
+      'Görevlerin hesabında kalır ve bu cihazdan kaldırılır. Tekrar giriş yapınca geri gelir.',
       'Çıkış yap',
       { destructive: true },
     );
-    if (ok) signOut();
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await signOutAndClear((unsent) =>
+        confirm(
+          'Gönderilemeyen değişiklikler var',
+          `${unsent} değişiklik sunucuya gönderilemedi. Şimdi çıkarsan bu değişiklikler kaybolur. İnternet bağlantını kontrol edip sonra tekrar deneyebilirsin.`,
+          'Yine de çık',
+          { destructive: true },
+        ),
+      );
+    } catch (e) {
+      notify('Çıkış yapılamadı', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const syncLabel =
@@ -99,7 +114,7 @@ export default function SettingsScreen() {
                   </IconButton>
                 )}
               </View>
-              <Button kind="secondary" label="Çıkış yap" onPress={logout} />
+              <Button kind="secondary" label={busy ? 'Çıkış yapılıyor…' : 'Çıkış yap'} onPress={logout} disabled={busy} />
             </>
           ) : (
             <>

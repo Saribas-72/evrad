@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 import { useEffect, useState } from 'react';
 import { db, getMeta, setMeta } from '@/db/db';
 import { emitChange, materializeSeries, subscribe } from '@/db/repo';
-import { supabase } from './supabase';
+import { signOut, supabase } from './supabase';
 
 // Yerel öncelikli eşitleme: her değişiklik önce SQLite'a yazılır (dirty=1),
 // sonra sunucuya gönderilir. Sunucudan gelenler server_updated_at'e göre çekilir.
@@ -164,31 +164,90 @@ async function syncTables(specs: Spec[], userId: string) {
   return changed;
 }
 
-let syncing = false;
+/** Yereldeki hesap verilerini (görev, etiket, set, not) ve eşitleme imleçlerini siler. Ayarlar kalır. */
+async function clearLocalData() {
+  await db.execAsync(
+    `BEGIN; ${ALL.map((t) => `DELETE FROM ${t.table};`).join(' ')}
+     DELETE FROM meta WHERE key = 'sync_user' OR key LIKE 'last_pull_%'; COMMIT;`,
+  );
+  emitChange();
+}
+
+/** Sunucuya henüz gönderilmemiş satır sayısı */
+async function pendingChanges() {
+  const r = await db.getFirstAsync<{ n: number }>(
+    `SELECT ${ALL.map((t) => `(SELECT COUNT(*) FROM ${t.table} WHERE dirty = 1)`).join(' + ')} AS n`,
+  );
+  return r?.n ?? 0;
+}
+
+// Çalışan eşitleme; aynı anda ikincisi başlamaz, istek sıraya alınır
+let running: Promise<void> | null = null;
 let pending = false;
 
-export async function syncNow() {
-  if (!supabase) return;
-  if (syncing) {
+export function syncNow(): Promise<void> {
+  if (running) {
     pending = true;
-    return;
+    return running;
   }
+  running = runSync().finally(() => {
+    running = null;
+    if (pending) {
+      pending = false;
+      syncNow();
+    }
+  });
+  return running;
+}
+
+/** Sıradakiler dahil bütün eşitlemeler bitene kadar bekler */
+async function waitIdle() {
+  while (running) await running;
+}
+
+/**
+ * Çıkış: önce bekleyen değişiklikleri gönderir, gönderilemeyen kalırsa sorar; sonra oturumu kapatıp
+ * bu hesabın verilerini cihazdan siler (sunucuda durur, yeniden girişte geri gelir).
+ * Böylece aynı cihazda sonra giriş yapan başka bir hesaba önceki hesabın verileri aktarılmaz.
+ * Vazgeçilirse false döner.
+ */
+export async function signOutAndClear(confirmLoss: (unsent: number) => Promise<boolean>) {
+  await waitIdle();
+  await syncNow();
+  await waitIdle();
+  const unsent = await pendingChanges();
+  if (unsent && !(await confirmLoss(unsent))) return false;
+  await signOut();
+  await waitIdle();
+  await clearLocalData();
+  setState({ status: 'off', email: null, lastSyncedAt: null, error: null });
+  return true;
+}
+
+async function runSync() {
+  if (!supabase) return;
   const { data } = await supabase.auth.getSession();
   const session = data.session;
   if (!session) {
     setState({ status: 'off', email: null });
     return;
   }
-  syncing = true;
   setState({ status: 'syncing', email: session.user.email ?? null, error: null });
   try {
     const userId = session.user.id;
-    // Bu cihazda ilk kez bu hesapla eşitleniyorsa: yerel her şeyi gönder, sunucudan baştan çek
-    if ((await getMeta('sync_user')) !== userId) {
-      for (const { table } of ALL) {
-        await db.runAsync(`UPDATE ${table} SET dirty = 1`);
-        await setMeta(`last_pull_${table}`, null);
+    const previous = await getMeta('sync_user');
+    if (previous !== userId) {
+      if (previous) {
+        // Cihazda başka bir hesabın verileri kalmış (ör. oturum kendiliğinden kapandı).
+        // Onları bu hesaba aktarmak hem başkasının verisini taşır hem de sunucuda o hesaba ait
+        // kimliklere yazmaya çalışıp eşitlemeyi kilitlerdi. Veriler eski hesabın sunucusunda duruyor.
+        console.warn(`Önceki hesabın yereldeki verileri temizleniyor (${await pendingChanges()} gönderilmemiş satır)`);
+        await clearLocalData();
+      } else {
+        // Bu cihazda ilk kez giriş: girişten önce eklenenleri hesaba aktar
+        for (const { table } of ALL) await db.runAsync(`UPDATE ${table} SET dirty = 1`);
       }
+      for (const { table } of ALL) await setMeta(`last_pull_${table}`, null);
       await setMeta('sync_user', userId);
     }
     let changed = await syncTables(CORE, userId);
@@ -211,12 +270,6 @@ export async function syncNow() {
     const msg = e instanceof Error ? e.message : String(e);
     setState({ status: 'error', error: msg });
     console.warn('Eşitleme hatası', msg);
-  } finally {
-    syncing = false;
-    if (pending) {
-      pending = false;
-      syncNow();
-    }
   }
 }
 
@@ -235,10 +288,7 @@ export function startSyncEngine() {
   });
   const unsub = subscribe(async () => {
     // Sadece gönderilecek bir şey varsa
-    const r = await db.getFirstAsync<{ n: number }>(
-      `SELECT ${ALL.map((t) => `(SELECT COUNT(*) FROM ${t.table} WHERE dirty = 1)`).join(' + ')} AS n`,
-    );
-    if (r?.n) soon();
+    if (await pendingChanges()) soon();
   });
   const app = AppState.addEventListener('change', (s) => s === 'active' && soon(0));
   const interval = setInterval(() => soon(0), 5 * 60_000);
