@@ -26,20 +26,19 @@ import { TimePicker } from '@/components/TimePicker';
 import { Button, Checkbox, Divider, GrowingInput, IconButton, OptionSheet, Row, SheetFrame, Txt } from '@/components/ui';
 import {
   createTask,
-  deleteTask,
   endSeries,
   getTask,
   listTags,
   newSubtask,
   reconcileSubtasks,
   refreshSeriesAfter,
-  skipOccurrence,
   updateTask,
   type Subtask,
   type Tag,
   type Task,
 } from '@/db/repo';
-import { confirm, notify } from '@/lib/dialog';
+import { notify } from '@/lib/dialog';
+import { deleteWithUndo } from '@/lib/taskActions';
 import { addDays, formatLong, formatRelative, todayKey } from '@/lib/dates';
 import { recurrenceLabel, RECURRENCE_OPTIONS, type Recurrence } from '@/lib/recurrence';
 import { REMINDER_OPTIONS, reminderLabel } from '@/lib/notifications';
@@ -181,11 +180,9 @@ export function TaskEditor({
 
   const onDelete = () => {
     if (original?.recurrence && !original.completed_at) return setSheet('delete');
-    confirm('Görev silinsin mi?', 'Bu işlem geri alınamaz.', 'Sil', { destructive: true }).then(async (ok) => {
-      if (!ok) return;
-      await deleteTask(id);
-      onClose();
-    });
+    if (!original) return;
+    // Onay sormadan sil; altta çıkan "Geri al" ile döndürülebilir
+    deleteWithUndo(original).then(onClose);
   };
 
   const setTime = (hhmm: string) => setD((p) => ({ ...p, due_time: hhmm, due_date: p.due_date ?? today }));
@@ -469,7 +466,7 @@ export function TaskEditor({
         ]}
         onSelect={async (v) => {
           if (!original) return;
-          if (v === 'one') await skipOccurrence(original);
+          if (v === 'one') await deleteWithUndo(original);
           else await endSeries(original);
           onClose();
         }}

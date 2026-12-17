@@ -10,7 +10,8 @@ import { useLive, useToday } from '@/lib/hooks';
 import { useLayout } from '@/lib/layout';
 import { computeStreak } from '@/lib/stats';
 import { useSettings } from '@/theme/settings';
-import { space } from '@/theme/tokens';
+import { font, space } from '@/theme/tokens';
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 
 const none: Task[] = [];
 
@@ -105,18 +106,22 @@ function Stat({
   accent?: boolean;
   danger?: boolean;
 }) {
+  const { c } = useSettings();
   return (
     <View style={{ flex: 1, paddingVertical: space[4], paddingHorizontal: space[4], gap: 2 }}>
       <Txt variant="caption" tone="faint">
         {label}
       </Txt>
-      <Txt
-        variant="mono"
-        tone={accent ? 'accent' : danger ? 'danger' : 'default'}
-        style={{ fontSize: 18, letterSpacing: -0.5 }}
-      >
-        {value}
-      </Txt>
+      <AnimatedNumber
+        value={value}
+        lineHeight={24}
+        style={{
+          fontFamily: font.mono,
+          fontSize: 18,
+          letterSpacing: -0.5,
+          color: accent ? c.accent : danger ? c.danger : c.text,
+        }}
+      />
       {hint ? (
         <Txt variant="caption" tone="faint" style={{ fontSize: 11 }}>
           {hint}

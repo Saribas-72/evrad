@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { SlideInDown, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -265,16 +267,43 @@ export function SheetFrame({
 }) {
   const c = useTheme();
   const { isWide } = useLayout();
+
+  // Telefonda tutamaçtan aşağı sürükleyerek kapatma
+  const drag = useSharedValue(0);
+  useEffect(() => {
+    if (visible) drag.set(0);
+  }, [visible, drag]);
+  const pan = usePanGesture({
+    runOnJS: true,
+    enabled: !isWide,
+    onUpdate: (e) => {
+      drag.set(Math.max(0, e.translationY));
+    },
+    onDeactivate: (e) => {
+      if (e.translationY > 90 || e.velocityY > 900) {
+        drag.set(withTiming(800, { duration: 160 }));
+        setTimeout(onClose, 160);
+      } else {
+        drag.set(withSpring(0, { damping: 20, stiffness: 260 }));
+      }
+    },
+  });
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      {/* Android'de Modal ayrı bir pencere: dokunma hareketleri için kendi kökü gerekli */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
       {/* Klavye açılınca alttan açılan pencere klavyenin üstüne çıksın */}
       <KeyboardAvoidingView
         behavior="padding"
         style={{ flex: 1, justifyContent: isWide ? 'center' : 'flex-end', alignItems: 'center' }}
       >
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }]} onPress={onClose} />
-        <View
+        <Animated.View
+          entering={isWide ? undefined : SlideInDown.duration(220)}
           style={[
+            dragStyle,
             {
               backgroundColor: c.popover,
               borderColor: c.borderStrong,
@@ -288,9 +317,20 @@ export function SheetFrame({
             style,
           ]}
         >
+          {!isWide && (
+            <GestureDetector gesture={pan}>
+              <View
+                accessibilityLabel="Kapatmak için aşağı sürükle"
+                style={{ height: 22, alignItems: 'center', justifyContent: 'center', marginBottom: -space[2] }}
+              >
+                <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: c.borderStrong }} />
+              </View>
+            </GestureDetector>
+          )}
           {children}
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

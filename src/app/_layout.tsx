@@ -7,6 +7,8 @@ import { useFonts } from 'expo-font';
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold } from '@expo-google-fonts/geist';
 import { GeistMono_400Regular, GeistMono_500Medium } from '@expo-google-fonts/geist-mono';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ToastHost } from '@/components/Toast';
 import { DetailProvider } from '@/components/detail';
 import { migrate, resetLocalDatabase } from '@/db/db';
 import { SettingsProvider, useSettings } from '@/theme/settings';
@@ -81,11 +83,13 @@ export default function RootLayout() {
   if (!fontsLoaded || !dbReady) return <Booting waitingFor={!dbReady ? 'Veritabanı açılıyor…' : 'Yazı tipleri yükleniyor…'} />;
 
   return (
-    <SafeAreaProvider>
-      <SettingsProvider>
-        <Shell />
-      </SettingsProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <SettingsProvider>
+          <Shell />
+        </SettingsProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -146,6 +150,7 @@ function Shell() {
         <Stack.Screen name="indir" options={{ title: 'Evrad · İndir' }} />
       </Stack>
       </DetailProvider>
+      <ToastHost />
     </View>
   );
 }

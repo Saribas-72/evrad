@@ -209,6 +209,20 @@ export async function skipOccurrence(task: Task) {
   await updateTask(task.id, { deleted: 1, next_id: SKIPPED });
 }
 
+/**
+ * Silme ya da "yalnızca bunu sil" sonrası "Geri al": görevi işlemden önceki haline döndürür.
+ * İki işlem de yalnızca bu alanları değiştirdiği için anlık görüntüden geri yazmak yeterli.
+ */
+export async function restoreTask(snapshot: Task) {
+  await updateTask(snapshot.id, {
+    deleted: snapshot.deleted,
+    next_id: snapshot.next_id,
+    due_date: snapshot.due_date,
+    subtasks: snapshot.subtasks,
+    completed_at: snapshot.completed_at,
+  });
+}
+
 /** Tekrarlı görevde "tümünü sil": bu günden sonraki açık tekrarlar silinir, geçmiş kayıtlar kalır, seri biter. */
 export async function endSeries(task: Task) {
   const series = task.series_id ?? task.id;

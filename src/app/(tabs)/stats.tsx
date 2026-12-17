@@ -9,7 +9,8 @@ import { useLive, useToday } from '@/lib/hooks';
 import { useLayout } from '@/lib/layout';
 import { computeStreak } from '@/lib/stats';
 import { useTheme } from '@/theme/settings';
-import { space } from '@/theme/tokens';
+import { font, space } from '@/theme/tokens';
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 
 const WEEKS = 15;
 
@@ -59,9 +60,11 @@ export default function StatsScreen() {
             <Txt variant="caption" tone="faint">
               Gün serisi
             </Txt>
-            <Txt variant="monoLarge" style={{ color: streak.doneToday && streak.current ? c.accent : c.text }}>
-              {streak.current}
-            </Txt>
+            <AnimatedNumber
+              value={streak.current}
+              lineHeight={34}
+              style={[LARGE, { color: streak.doneToday && streak.current ? c.accent : c.text }]}
+            />
             <Txt variant="caption" tone="muted">
               {streak.doneToday
                 ? 'Bugün tamam.'
@@ -74,7 +77,7 @@ export default function StatsScreen() {
             <Txt variant="caption" tone="faint">
               En uzun seri
             </Txt>
-            <Txt variant="monoLarge">{streak.best}</Txt>
+            <AnimatedNumber value={streak.best} lineHeight={34} style={[LARGE, { color: c.text }]} />
             <Txt variant="caption" tone="muted">
               gün
             </Txt>
@@ -260,15 +263,20 @@ function formatShort(key: string) {
   return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+const LARGE = { fontFamily: font.monoMedium, fontSize: 28, letterSpacing: -1 };
+
 function Metric({ label, value }: { label: string; value: number }) {
+  const c = useTheme();
   return (
     <View style={{ flex: 1, padding: space[5], gap: 2 }}>
       <Txt variant="caption" tone="faint">
         {label}
       </Txt>
-      <Txt variant="mono" style={{ fontSize: 18 }}>
-        {value}
-      </Txt>
+      <AnimatedNumber
+        value={value}
+        lineHeight={24}
+        style={{ fontFamily: font.mono, fontSize: 18, letterSpacing: -0.2, color: c.text }}
+      />
     </View>
   );
 }

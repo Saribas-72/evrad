@@ -1,8 +1,10 @@
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Bell, Repeat } from 'lucide-react-native';
+import Swipeable, { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { Bell, Check, Repeat, RotateCcw, Trash2 } from 'lucide-react-native';
 import { toggleComplete, type Task } from '@/db/repo';
+import { completeWithUndo, deleteWithUndo } from '@/lib/taskActions';
 import { formatRelative, todayKey } from '@/lib/dates';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
@@ -27,6 +29,7 @@ function TaskRowBase({
   const { open } = useOpenTask();
   const { target } = useDetail();
   const { isWide } = useLayout();
+  const swipe = useRef<SwipeableMethods>(null);
   const selected = isWide && target?.id === task.id;
   const done = !!task.completed_at;
   const overdue = !done && !!task.due_date && task.due_date < today;
@@ -74,7 +77,7 @@ function TaskRowBase({
       ),
     });
 
-  return (
+  const row = (
     <Row
       onPress={() => open(task.id)}
       style={{
@@ -112,6 +115,53 @@ function TaskRowBase({
         )}
       </View>
     </Row>
+  );
+
+  // Geniş ekranda (fare) kaydırma yok: sürükleme metin seçimiyle karışır, işlemler sağ panelde
+  if (isWide) return row;
+
+  return (
+    <Swipeable
+      ref={swipe}
+      friction={1.4}
+      leftThreshold={ACTION_WIDTH * 0.7}
+      rightThreshold={ACTION_WIDTH * 0.7}
+      overshootLeft={false}
+      overshootRight={false}
+      dragOffsetFromLeft={16}
+      dragOffsetFromRight={16}
+      renderLeftActions={() => (
+        <SwipeAction color={c.accent} label={done ? 'Geri aç' : 'Tamamla'}>
+          {done ? <RotateCcw size={18} color={c.accentText} /> : <Check size={18} color={c.accentText} strokeWidth={2.5} />}
+        </SwipeAction>
+      )}
+      renderRightActions={() => (
+        <SwipeAction color={c.danger} label={task.recurrence && !done ? 'Atla' : 'Sil'}>
+          <Trash2 size={18} color="#fff" />
+        </SwipeAction>
+      )}
+      onSwipeableOpen={(direction) => {
+        swipe.current?.close();
+        if (direction === SwipeDirection.RIGHT) completeWithUndo(task);
+        else deleteWithUndo(task);
+      }}
+    >
+      {/* Kayarken arkadaki renkli şerit görünmesin diye satırın kendi zemini olmalı */}
+      <View style={{ backgroundColor: c.canvas }}>{row}</View>
+    </Swipeable>
+  );
+}
+
+const ACTION_WIDTH = 88;
+
+function SwipeAction({ color, label, children }: { color: string; label: string; children: React.ReactNode }) {
+  return (
+    <View
+      accessibilityLabel={label}
+      style={{ width: ACTION_WIDTH, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}
+    >
+      {children}
+    </View>
   );
 }
 
