@@ -109,15 +109,25 @@ async function pushTable({ table, fields, key, onConflict }: Spec, userId: strin
 
 async function pullTable({ table, fields, key }: Spec) {
   const metaKey = `last_pull_${table}`;
-  let since = (await getMeta(metaKey)) ?? '1970-01-01T00:00:00Z';
+  const since = (await getMeta(metaKey)) ?? '1970-01-01T00:00:00Z';
+  let newest = since;
   let changed = 0;
+  // Geriye pay yalnızca başlangıçta bırakılır. Sayfalar arasında (server_updated_at, key) ikilisiyle
+  // kalınan yerden devam edilir: toplu gönderilen yüzlerce satır aynı birkaç saniyeye düştüğünde
+  // pay yüzünden hep aynı sayfa gelip ilk PAGE satırdan sonrası hiç çekilmiyordu.
+  let afterTs = new Date(new Date(since).getTime() - OVERLAP_MS).toISOString();
+  let afterKey: string | null = null;
   for (;;) {
-    const from = new Date(new Date(since).getTime() - OVERLAP_MS).toISOString();
-    const { data, error } = await supabase!
-      .from(table)
-      .select('*')
-      .gt('server_updated_at', from)
+    let query = supabase!.from(table).select('*');
+    // Zaman damgaları sunucunun metniyle (mikrosaniye dahil) karşılaştırılır; nokta ve iki nokta
+    // PostgREST'te ayrılmış karakter olduğu için değerler tırnak içinde.
+    query =
+      afterKey === null
+        ? query.gt('server_updated_at', afterTs)
+        : query.or(`server_updated_at.gt."${afterTs}",and(server_updated_at.eq."${afterTs}",${key}.gt."${afterKey}")`);
+    const { data, error } = await query
       .order('server_updated_at', { ascending: true })
+      .order(key, { ascending: true })
       .limit(PAGE);
     if (error) throw error;
     if (!data.length) break;
@@ -136,14 +146,14 @@ async function pullTable({ table, fields, key }: Spec) {
       );
       changed++;
     }
-    const newest = data[data.length - 1].server_updated_at as string;
-    if (newest === since || data.length < PAGE) {
-      since = newest;
-      break;
-    }
-    since = newest;
+    const last = data[data.length - 1];
+    afterTs = last.server_updated_at as string;
+    afterKey = String(last[key]);
+    // Yalnızca baştaki paydan gelen satırlar imleci geri götürmesin
+    if (Date.parse(afterTs) > Date.parse(newest)) newest = afterTs;
+    if (data.length < PAGE) break;
   }
-  await setMeta(metaKey, since);
+  await setMeta(metaKey, newest);
   return changed;
 }
 
