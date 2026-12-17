@@ -111,6 +111,8 @@ export type Timer = {
   pausedAt: number | null;
   /** Bitmiş molaların toplamı (ms) */
   breakMs: number;
+  /** Son moladan dönülen an; mola verilmediyse yok (eski kayıtlarda da yok) */
+  resumedAt?: number | null;
 };
 
 const TIMER_KEY = 'focus_timer';
@@ -130,6 +132,17 @@ export function elapsedMs(t: Timer, now = Date.now()) {
   return Math.max(0, end - t.startedAt - t.breakMs);
 }
 
+/** Son moladan bu yana (mola yoksa baştan) çalışılan süre; moladayken o bölüm donmuş görünür */
+export function segmentMs(t: Timer, now = Date.now()) {
+  // Moladan dönülmediyse bölüm toplamın kendisi (molada olunan ilk bölüm, ya da bu alan
+  // eklenmeden önce başlamış bir set: onda dönüş anı bilinmiyor)
+  if (!t.resumedAt) return elapsedMs(t, now);
+  return Math.max(0, (t.pausedAt ?? now) - t.resumedAt);
+}
+
+/** Sette en az bir mola verildi mi (verilmediyse bölüm süresi toplamla aynıdır) */
+export const hadBreak = (t: Timer) => !!t.pausedAt || t.breakMs > 0;
+
 export function breakMsOf(t: Timer, now = Date.now()) {
   return t.breakMs + (t.pausedAt ? now - t.pausedAt : 0);
 }
@@ -143,7 +156,9 @@ export async function pauseTimer() {
 
 export async function resumeTimer() {
   const t = await getTimer();
-  if (t?.pausedAt) await setTimer({ ...t, pausedAt: null, breakMs: t.breakMs + (Date.now() - t.pausedAt) });
+  if (!t?.pausedAt) return;
+  const now = Date.now();
+  await setTimer({ ...t, pausedAt: null, resumedAt: now, breakMs: t.breakMs + (now - t.pausedAt) });
 }
 
 /** Seti bitirir ve kaydeder. Molada bitirilirse set molanın başladığı anda biter. */

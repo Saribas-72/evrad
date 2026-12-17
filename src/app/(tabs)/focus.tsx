@@ -13,9 +13,11 @@ import {
   finishTimer,
   formatClock,
   formatDuration,
+  hadBreak,
   hhmm,
   pauseTimer,
   resumeTimer,
+  segmentMs,
   sessionsOn,
   startTimer,
   workSeconds,
@@ -45,6 +47,9 @@ export default function FocusScreen() {
   const paused = !!timer?.pausedAt;
   const running = !!timer && !paused;
   const elapsed = timer ? elapsedMs(timer, now) : 0;
+  // Büyük saat son moladan bu yana geçen bölümü gösterir; toplam çalışma üstte ayrıca yazılır
+  const segment = timer ? segmentMs(timer, now) : 0;
+  const showTotal = !!timer && hadBreak(timer);
   const breakTotal = timer ? breakMsOf(timer, now) : 0;
 
   const label = !timer ? 'HAZIR' : paused ? 'MOLADA' : 'ÇALIŞIYOR';
@@ -82,7 +87,7 @@ export default function FocusScreen() {
       />
       <ScrollView contentContainerStyle={{ paddingBottom: space[8] }}>
         <View style={{ alignItems: 'center', paddingTop: space[8], paddingBottom: space[8] }}>
-          <Ring size={size} progress={(elapsed % HOUR) / HOUR} active={running} dim={paused}>
+          <Ring size={size} progress={(segment % HOUR) / HOUR} active={running} dim={paused}>
             <Txt
               variant="caption"
               tone={running ? 'accent' : 'faint'}
@@ -91,6 +96,11 @@ export default function FocusScreen() {
             >
               {label}
             </Txt>
+            {showTotal ? (
+              <Txt variant="mono" tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ marginTop: 6 }}>
+                {`toplam ${formatClock(elapsed)}`}
+              </Txt>
+            ) : null}
             <Txt
               allowFontScaling={false}
               numberOfLines={1}
@@ -108,7 +118,7 @@ export default function FocusScreen() {
                 marginVertical: space[2],
               }}
             >
-              {formatClock(elapsed)}
+              {formatClock(segment)}
             </Txt>
             <Txt variant="mono" tone="faint" numberOfLines={1} maxFontSizeMultiplier={1.2}>
               {detail}

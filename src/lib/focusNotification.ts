@@ -1,7 +1,17 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { breakMsOf, elapsedMs, finishTimer, getTimer, pauseTimer, resumeTimer, type Timer } from '@/db/focus';
+import {
+  breakMsOf,
+  elapsedMs,
+  finishTimer,
+  getTimer,
+  hadBreak,
+  pauseTimer,
+  resumeTimer,
+  segmentMs,
+  type Timer,
+} from '@/db/focus';
 import { subscribe } from '@/db/repo';
 
 /**
@@ -73,8 +83,11 @@ function contentOf(t: Timer, now: number) {
       category: PAUSED,
     };
   }
+  // Moladan sonra: bu bölümün süresi öne, toplam yanına
   return {
-    title: `Çalışıyor · ${minutes(work)}`,
+    title: hadBreak(t)
+      ? `Çalışıyor · ${minutes(segmentMs(t, now))} (toplam ${minutes(work)})`
+      : `Çalışıyor · ${minutes(work)}`,
     body: `Başlangıç ${clock(t.startedAt)}${brk >= 60_000 ? ` · ${minutes(brk)} mola` : ''}`,
     category: RUNNING,
   };
