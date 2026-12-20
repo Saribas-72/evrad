@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { ScrollView, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { Settings2 } from 'lucide-react-native';
 import { Column, ScreenHeader, QuickAdd, TaskList, useTagMap } from '@/components/chrome';
@@ -51,23 +53,27 @@ export default function TodayScreen() {
         {/* Günlük özet: tek satır, sayılar mono */}
         <View
           style={{
-            flexDirection: 'row',
             marginHorizontal: space[5],
             marginTop: space[4],
             borderWidth: 1,
             borderColor: c.border,
             borderRadius: 12,
             backgroundColor: c.surface,
+            overflow: 'hidden',
           }}
         >
-          <Stat label="Tamamlanan" value={total ? `${done.length}/${total}` : '0'} />
-          <View style={{ width: 1, backgroundColor: c.border }} />
-          <Stat
-            label="Gün serisi"
-            value={String(streak.current)}
-            accent={streak.doneToday && streak.current > 0}
-            hint={streak.doneToday ? undefined : streak.current > 0 ? 'bugün devam ettir' : 'bugün başlat'}
-          />
+          <View style={{ flexDirection: 'row' }}>
+            <Stat label="Tamamlanan" value={total ? `${done.length}/${total}` : '0'} />
+            <View style={{ width: 1, backgroundColor: c.border }} />
+            <Stat
+              label="Gün serisi"
+              value={String(streak.current)}
+              accent={streak.doneToday && streak.current > 0}
+              hint={streak.doneToday ? undefined : streak.current > 0 ? 'bugün devam ettir' : 'bugün başlat'}
+            />
+          </View>
+          {/* Günün ne kadarı bitti: kartın alt kenarında ince çizgi */}
+          <ProgressLine value={total ? done.length / total : 0} />
         </View>
 
         <SectionHeader title="Bugün" count={due.length} />
@@ -90,6 +96,24 @@ export default function TodayScreen() {
 
       <QuickAdd dueDate={today} placeholder="Bugüne görev ekle" />
     </Column>
+  );
+}
+
+function ProgressLine({ value }: { value: number }) {
+  const { c } = useSettings();
+  const progress = useSharedValue(value);
+  useEffect(() => {
+    progress.set(withTiming(value, { duration: 400, easing: Easing.out(Easing.cubic) }));
+  }, [value, progress]);
+  const fill = useAnimatedStyle(() => ({ width: `${progress.get() * 100}%` }));
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
+      style={{ height: 2, backgroundColor: c.border }}
+    >
+      <Animated.View style={[{ height: 2, backgroundColor: c.accent }, fill]} />
+    </View>
   );
 }
 

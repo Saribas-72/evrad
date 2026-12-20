@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { SlideInDown, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { SlideInDown, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -181,24 +181,47 @@ export function Checkbox({
   size?: number;
 }) {
   const c = useTheme();
+  // İşaretlenince kısa bir büyüyüp oturma; ilk çizimde (zaten işaretliyse) animasyon yok
+  const scale = useSharedValue(1);
+  const tick = useSharedValue(checked ? 1 : 0);
+  const prev = useRef(checked);
+  useEffect(() => {
+    if (prev.current === checked) return;
+    prev.current = checked;
+    if (checked) {
+      scale.set(withSequence(withTiming(1.18, { duration: 90 }), withSpring(1, { damping: 12, stiffness: 320 })));
+      tick.set(0);
+      tick.set(withTiming(1, { duration: 160 }));
+    } else {
+      tick.set(0);
+    }
+  }, [checked, scale, tick]);
+  const boxStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const tickStyle = useAnimatedStyle(() => ({ opacity: tick.get(), transform: [{ scale: 0.6 + 0.4 * tick.get() }] }));
+
   return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={12}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 6,
-        borderWidth: 1.5,
-        borderColor: checked ? c.accent : emphasis ? c.accent : c.textFaint,
-        backgroundColor: checked ? c.accent : 'transparent',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {checked && <Check size={size - 6} color={c.accentText} strokeWidth={3} />}
+    <Pressable onPress={onPress} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked }}>
+      <Animated.View
+        style={[
+          {
+            width: size,
+            height: size,
+            borderRadius: 6,
+            borderWidth: 1.5,
+            borderColor: checked ? c.accent : emphasis ? c.accent : c.textFaint,
+            backgroundColor: checked ? c.accent : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          boxStyle,
+        ]}
+      >
+        {checked && (
+          <Animated.View style={tickStyle}>
+            <Check size={size - 6} color={c.accentText} strokeWidth={3} />
+          </Animated.View>
+        )}
+      </Animated.View>
     </Pressable>
   );
 }

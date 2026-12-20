@@ -1,5 +1,6 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, LinearTransition } from 'react-native-reanimated';
 import { Plus } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listTags, type Tag, type Task } from '@/db/repo';
@@ -42,13 +43,29 @@ export function useTagMap() {
   return useMemo(() => Object.fromEntries(tags.map((t) => [t.id, t.name])), [tags]);
 }
 
+// Satır eklenip çıkarken yumuşak geçiş: çıkan solar, kalanlar kayarak yerine oturur
+const ROW_ENTER = FadeIn.duration(180);
+const ROW_EXIT = FadeOut.duration(140);
+const ROW_LAYOUT = LinearTransition.duration(200);
+
 export function TaskList({ tasks, tagMap, showDate, today }: { tasks: Task[]; tagMap: Record<string, string>; showDate?: boolean; today: string }) {
+  // Liste ilk dolduğunda (ekran açılışı, ilk sorgu) animasyon yok; yalnızca sonraki değişikliklerde
+  // (İlk dolu çizimde entering verilmez; hemen ardından gelen çizimde açılır, sonraki satırlar animasyonla girer.)
+  const [settled, setSettled] = useState(false);
+  if (tasks.length && !settled) setSettled(true);
   return (
-    <View>
+    <LayoutAnimationConfig skipEntering={!settled}>
       {tasks.map((t) => (
-        <TaskRow key={t.id} task={t} tagName={t.tag_id ? tagMap[t.tag_id] : undefined} showDate={showDate} today={today} />
+        <Animated.View
+          key={t.id}
+          entering={settled ? ROW_ENTER : undefined}
+          exiting={ROW_EXIT}
+          layout={ROW_LAYOUT}
+        >
+          <TaskRow task={t} tagName={t.tag_id ? tagMap[t.tag_id] : undefined} showDate={showDate} today={today} />
+        </Animated.View>
       ))}
-    </View>
+    </LayoutAnimationConfig>
   );
 }
 
